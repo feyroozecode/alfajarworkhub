@@ -1,0 +1,153 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Fields: email, name, avatarUrl, role (ADMIN|MEMBER), isActive, lastSeenAt
+    //
+    // Collection: projects
+    // Fields: name, description, color, clientName, status (ACTIVE|PAUSED|COMPLETED|ARCHIVED)
+    //
+    // Collection: tasks
+    // Fields: title, description, status, priority, position, dueDate, projectId, assigneeId
+    //
+    // Collection: channels
+    // Fields: name, type (PROJECT|GENERAL|DIRECT), projectId
+    //
+    // Collection: messages
+    // Fields: text, channelId, senderId, attachmentIds
+    //
+    // Collection: files
+    // Fields: name, path, size, mimeType, projectId, uploaderId, clientVisible
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN' ||
+        request.auth.token.email == "feyroozecode@gmail.com"
+      );
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isProjectMember(projectId) {
+      return isAuthenticated() && (
+        isAdmin() || 
+        exists(/databases/$(database)/documents/projects/$(projectId)/members/$(request.auth.uid))
+      );
+    }
+
+    function isChannelMember(channelId) {
+      let channel = get(/databases/$(database)/documents/channels/$(channelId)).data;
+      return isAuthenticated() && (
+        isAdmin() ||
+        (channel.type == 'GENERAL') ||
+        (channel.type == 'PROJECT' && isProjectMember(channel.projectId)) ||
+        (channel.type == 'DIRECT' && exists(/databases/$(database)/documents/channels/$(channelId)/members/$(request.auth.uid)))
+      );
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(['email', 'name', 'avatarUrl', 'role', 'isActive', 'lastSeenAt']) &&
+             data.email is string && data.name is string &&
+             data.role in ['ADMIN', 'MEMBER'];
+    }
+
+    function isValidProject(data) {
+      return hasOnlyAllowedFields(['name', 'description', 'color', 'clientName', 'status', 'createdAt', 'updatedAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.status in ['ACTIVE', 'PAUSED', 'COMPLETED', 'ARCHIVED'];
+    }
+
+    function isValidTask(data) {
+      return hasOnlyAllowedFields(['title', 'description', 'status', 'priority', 'position', 'dueDate', 'projectId', 'assigneeId', 'createdAt', 'updatedAt']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.status in ['TODO', 'IN_PROGRESS', 'REVIEW', 'DONE'] &&
+             data.priority in ['LOW', 'MEDIUM', 'HIGH'] &&
+             data.projectId is string;
+    }
+
+    // ===============================================================
+    // Match Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.role == 'MEMBER';
+      allow update: if isAuthenticated() && (isOwner(userId) || isAdmin()) && isValidUser(request.resource.data) && 
+                    (isAdmin() || request.resource.data.role == resource.data.role);
+    }
+
+    match /projects/{projectId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin() && isValidProject(request.resource.data);
+      allow update: if isAdmin() && isValidProject(request.resource.data);
+      allow delete: if isAdmin();
+
+      match /members/{memberId} {
+        allow read: if isAuthenticated();
+        allow write: if isAdmin();
+      }
+    }
+
+    match /tasks/{taskId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isProjectMember(request.resource.data.projectId) && isValidTask(request.resource.data);
+      allow update: if isAuthenticated() && isProjectMember(resource.data.projectId) && isValidTask(request.resource.data);
+      allow delete: if isAuthenticated() && isProjectMember(resource.data.projectId);
+    }
+
+    match /channels/{channelId} {
+      allow read: if isChannelMember(channelId);
+      allow create: if isAdmin() || (isAuthenticated() && request.resource.data.type == 'DIRECT');
+      allow update: if isAdmin();
+
+      match /messages/{messageId} {
+        allow read: if isChannelMember(channelId);
+        allow create: if isChannelMember(channelId) && request.resource.data.senderId == request.auth.uid;
+        allow update: if isChannelMember(channelId) && resource.data.senderId == request.auth.uid;
+        allow delete: if isChannelMember(channelId) && (resource.data.senderId == request.auth.uid || isAdmin());
+      }
+
+      match /members/{memberId} {
+        allow read: if isChannelMember(channelId);
+        allow write: if isAdmin() || (isAuthenticated() && isOwner(memberId));
+      }
+    }
+
+    match /files/{fileId} {
+      allow read: if isAuthenticated() && (isAdmin() || isProjectMember(resource.data.projectId));
+      allow create: if isAuthenticated() && (isAdmin() || isProjectMember(request.resource.data.projectId)) && request.resource.data.uploaderId == request.auth.uid;
+      allow delete: if isAuthenticated() && (isAdmin() || resource.data.uploaderId == request.auth.uid);
+    }
+
+    match /portals/{portalId} {
+      allow read: if true; // Publicly readable by token check in app logic, or we could add token check here
+      allow write: if isAdmin();
+    }
+  }
+}

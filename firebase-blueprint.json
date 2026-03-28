@@ -1,0 +1,111 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Team member profile",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" },
+        "name": { "type": "string" },
+        "avatarUrl": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "MEMBER"] },
+        "isActive": { "type": "boolean" },
+        "lastSeenAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "name", "role"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "A client or internal project",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "color": { "type": "string" },
+        "clientName": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "PAUSED", "COMPLETED", "ARCHIVED"] }
+      },
+      "required": ["name", "status"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "A unit of work",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "status": { "type": "string", "enum": ["TODO", "IN_PROGRESS", "REVIEW", "DONE"] },
+        "priority": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH"] },
+        "position": { "type": "integer" },
+        "dueDate": { "type": "string", "format": "date-time" },
+        "projectId": { "type": "string" },
+        "assigneeId": { "type": "string" }
+      },
+      "required": ["title", "status", "projectId"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Chat message",
+      "type": "object",
+      "properties": {
+        "text": { "type": "string" },
+        "channelId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "attachmentIds": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["text", "channelId", "senderId"]
+    },
+    "Channel": {
+      "title": "Channel",
+      "description": "Chat room",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string", "enum": ["PROJECT", "GENERAL", "DIRECT"] },
+        "projectId": { "type": "string" }
+      },
+      "required": ["name", "type"]
+    },
+    "File": {
+      "title": "File",
+      "description": "Uploaded file metadata",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "originalName": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "size": { "type": "integer" },
+        "path": { "type": "string" },
+        "clientVisible": { "type": "boolean" },
+        "projectId": { "type": "string" },
+        "uploaderId": { "type": "string" },
+        "messageId": { "type": "string" }
+      },
+      "required": ["name", "path", "uploaderId"]
+    },
+    "ClientPortal": {
+      "title": "ClientPortal",
+      "description": "Public project view configuration",
+      "type": "object",
+      "properties": {
+        "token": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "showTasks": { "type": "boolean" },
+        "showFiles": { "type": "boolean" },
+        "welcomeMessage": { "type": "string" },
+        "projectId": { "type": "string" }
+      },
+      "required": ["token", "projectId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "User", "description": "User profiles" },
+    "/projects/{projectId}": { "schema": "Project", "description": "Project details" },
+    "/projects/{projectId}/members/{memberId}": { "schema": { "$ref": "User" }, "description": "Project members" },
+    "/tasks/{taskId}": { "schema": "Task", "description": "Tasks across all projects" },
+    "/channels/{channelId}": { "schema": "Channel", "description": "Chat channels" },
+    "/channels/{channelId}/messages/{messageId}": { "schema": "Message", "description": "Messages in a channel" },
+    "/files/{fileId}": { "schema": "File", "description": "File metadata" },
+    "/portals/{portalId}": { "schema": "ClientPortal", "description": "Client portal configs" }
+  }
+}

@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+@theme {
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  
+  --color-bg: #F8F9FA;
+  --color-ink: #1A1A1A;
+  --color-line: #E2E8F0;
+  --color-accent: #2563EB;
+  --color-danger: #EF4444;
+  --color-success: #10B981;
+  --color-warning: #F59E0B;
+  
+  --radius-lg: 12px;
+  --radius-md: 8px;
+  --radius-sm: 4px;
+}
+
+@layer base {
+  body {
+    @apply bg-bg text-ink font-sans antialiased;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-sans font-semibold tracking-tight;
+  }
+
+  code, pre {
+    @apply font-mono;
+  }
+}
+
+@layer components {
+  .industrial-border {
+    @apply border border-line;
+  }
+
+  .industrial-grid {
+    @apply grid gap-0 border-t border-l border-line;
+  }
+
+  .industrial-grid > * {
+    @apply border-r border-b border-line p-4;
+  }
+
+  .industrial-btn {
+    @apply font-sans font-medium text-sm px-4 py-2 rounded-md border border-line bg-white hover:bg-gray-50 transition-all active:scale-[0.98] disabled:opacity-50 shadow-sm;
+  }
+
+  .industrial-input {
+    @apply bg-white border border-line px-3 py-2 rounded-md font-sans text-sm focus:outline-none focus:ring-2 focus:ring-accent/20 focus:border-accent transition-all shadow-sm;
+  }
+
+  .industrial-card {
+    @apply border border-line bg-white rounded-lg shadow-sm overflow-hidden;
+  }
+
+  .industrial-header {
+    @apply border-b border-line py-3 px-4 font-sans text-xs font-semibold uppercase text-gray-500 tracking-wider bg-gray-50/50;
+  }
+
+  /* Custom scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply bg-gray-300 rounded-full hover:bg-gray-400 transition-colors;
+  }
+}
